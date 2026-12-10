@@ -1,0 +1,17 @@
+[project]
+name = "trending-books-data-pipeline"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "FernandaMascarenhas", email = "fernanda.mascarenhas@inferenciati.com.br" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+trending-books-data-pipeline = "trending_books_data_pipeline:main"
+
+[build-system]
+requires = ["uv_build>=0.12.15,<0.13.0"]
+build-backend = "uv_build"

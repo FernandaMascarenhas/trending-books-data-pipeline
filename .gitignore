@@ -224,4 +224,10 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-.env
+# Data Engineering (dbt / Airflow / DuckDB)
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+logs/
+*.duckdb
+*.duckdb.wal

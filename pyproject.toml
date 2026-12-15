@@ -7,7 +7,12 @@ authors = [
     { name = "FernandaMascarenhas", email = "fernanda.mascarenhas@inferenciati.com.br" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "boto3>=1.44.23",
+    "httpx>=0.29.0",
+    "pydantic-settings>=2.16.4",
+    "stamina>=26.2.0",
+]
 
 [project.scripts]
 trending-books-data-pipeline = "trending_books_data_pipeline:main"
@@ -15,3 +20,13 @@ trending-books-data-pipeline = "trending_books_data_pipeline:main"
 [build-system]
 requires = ["uv_build>=0.12.15,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]

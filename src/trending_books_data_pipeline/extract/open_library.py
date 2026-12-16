@@ -36,6 +36,7 @@ class OpenLibraryExtractor:
             base_url=settings.base_url,
             timeout=httpx.Timeout(15.0, connect=5.0),
             headers={"User-Agent": settings.user_agent},
+            follow_redirects=True,
         )
 
     def close(self) -> None:
@@ -48,7 +49,12 @@ class OpenLibraryExtractor:
     def __exit__(self, *args: object) -> None:
         self.close()
 
-    @stamina.retry(on=_is_transient_error, attempts=3)
+    @stamina.retry(
+        on=_is_transient_error,
+        attempts=3,
+        wait_initial=1.0,
+        wait_max=10.0,
+    )
     def _get_json(
         self, path: str, params: dict[str, Any] | None = None
     ) -> dict[str, Any]:
@@ -85,3 +91,67 @@ class OpenLibraryExtractor:
         logger.info("Total de obras únicas deduplicadas: %d", len(result))
         return result
 
+    def _extract_per_work(
+        self,
+        extraction_date: date,
+        work_ids: list[str],
+        path_template: str,
+        dataset_name: str,
+    ) -> str:
+        extraction_date_str = extraction_date.isoformat()
+        records: list[dict[str, Any]] = []
+
+        for index, work_id in enumerate(work_ids):
+            if index > 0 and self._settings.rate_limit_sleep > 0:
+                time.sleep(self._settings.rate_limit_sleep)
+
+            path = path_template.format(work_id=work_id)
+            try:
+                payload = self._get_json(path)
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 404:
+                    logger.warning(
+                        "Obra '%s' retornou 404 em %s; ignorando registro.",
+                        work_id,
+                        path,
+                    )
+                    continue
+                raise
+
+            records.append(
+                {
+                    "work_id": work_id,
+                    "extraction_date": extraction_date_str,
+                    "payload": payload,
+                }
+            )
+
+        key = (
+            f"bronze/open_library/{dataset_name}/"
+            f"extraction_date={extraction_date_str}/{dataset_name}.json"
+        )
+        self._storage.upload_json(key=key, data=records)
+        logger.info(
+            "Dataset '%s': %d/%d obras salvas em %s",
+            dataset_name,
+            len(records),
+            len(work_ids),
+            key,
+        )
+        return key
+
+    def extract_works(self, extraction_date: date, work_ids: list[str]) -> str:
+        return self._extract_per_work(
+            extraction_date=extraction_date,
+            work_ids=work_ids,
+            path_template="/works/{work_id}.json",
+            dataset_name="works",
+        )
+
+    def extract_ratings(self, extraction_date: date, work_ids: list[str]) -> str:
+        return self._extract_per_work(
+            extraction_date=extraction_date,
+            work_ids=work_ids,
+            path_template="/works/{work_id}/ratings.json",
+            dataset_name="ratings",
+        )

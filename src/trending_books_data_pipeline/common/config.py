@@ -48,7 +48,7 @@ class SiloSettings(BaseSettings):
 
     root_user: str
     root_password: SecretStr
-    endpoint_url: str = "http://localhost:9100"
+    endpoint_url: str | None = "http://localhost:9100"
     bucket: str = "books-lakehouse"
 
 

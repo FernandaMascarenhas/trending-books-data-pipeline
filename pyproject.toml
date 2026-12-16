@@ -23,6 +23,8 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "boto3-stubs[s3]>=1.44.23",
+    "moto[s3]>=5.2.7",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",

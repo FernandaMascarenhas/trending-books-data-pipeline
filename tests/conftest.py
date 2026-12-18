@@ -5,6 +5,7 @@ from moto import mock_aws
 from pydantic import SecretStr
 
 from trending_books_data_pipeline.common.config import (
+    GoogleBooksSettings,
     OpenLibrarySettings,
     SiloSettings,
 )
@@ -35,5 +36,14 @@ def ol_settings() -> OpenLibrarySettings:
     return OpenLibrarySettings(
         _env_file=None,
         user_agent="trending-books-test/0.1",
+        rate_limit_sleep=0,
+    )
+
+
+@pytest.fixture
+def gb_settings() -> GoogleBooksSettings:
+    return GoogleBooksSettings(
+        _env_file=None,
+        api_key=SecretStr("test-key"),
         rate_limit_sleep=0,
     )

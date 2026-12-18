@@ -77,6 +77,7 @@ class GoogleBooksSettings(BaseSettings):
     base_url: str = "https://www.googleapis.com/books/v1"
     country: str = "BR"
     max_results: int = 10
+    rate_limit_sleep: float = 0.2
 
 
 class Settings(BaseModel):

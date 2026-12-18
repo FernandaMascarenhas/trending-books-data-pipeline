@@ -7,19 +7,11 @@ import httpx
 import stamina
 
 from trending_books_data_pipeline.common.config import OpenLibrarySettings
+from trending_books_data_pipeline.common.http import is_transient_error
 from trending_books_data_pipeline.common.storage import SiloStorage
 
 TRENDING_PERIODS = ("daily", "weekly", "monthly")
-TRANSIENT_STATUS_CODES = {429, 500, 502, 503, 504}
 logger = logging.getLogger(__name__)
-
-
-def _is_transient_error(exc: BaseException) -> bool:
-    if isinstance(exc, httpx.TransportError):
-        return True
-    if isinstance(exc, httpx.HTTPStatusError):
-        return exc.response.status_code in TRANSIENT_STATUS_CODES
-    return False
 
 
 class OpenLibraryExtractor:
@@ -50,7 +42,7 @@ class OpenLibraryExtractor:
         self.close()
 
     @stamina.retry(
-        on=_is_transient_error,
+        on=is_transient_error,
         attempts=3,
         wait_initial=1.0,
         wait_max=10.0,

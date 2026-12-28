@@ -1,4 +1,7 @@
-.PHONY: help up down reset ps lint format format-check typecheck test qa
+.PHONY: help up down reset ps lint format format-check typecheck test qa dbt-debug dbt-parse dbt-run dbt-test
+
+DBT_CMD := set -a && . ./.env && set +a && uv run dbt
+DBT_FLAGS := --project-dir dbt --profiles-dir dbt
 
 # ================== 🚀 AJUDA ==================
 help:
@@ -14,6 +17,10 @@ help:
 	@echo "  make typecheck    → Checa tipagem estática com Mypy"
 	@echo "  make test         → Roda a suíte de testes com Pytest"
 	@echo "  make qa           → Roda format + lint + typecheck + test em sequência"
+	@echo "  make dbt-debug    → Testa a conexão e configuração do dbt"
+	@echo "  make dbt-parse    → Valida a sintaxe dos modelos e YAMLs do dbt"
+	@echo "  make dbt-run      → Executa os modelos SQL do dbt no Postgres"
+	@echo "  make dbt-test     → Roda os testes de qualidade de dados do dbt"
 	@echo ""
 
 # ================== 🐳 INFRAESTRUTURA ==================
@@ -57,3 +64,20 @@ test:
 
 qa: format lint typecheck test
 	@echo ">>> ✅ QA finalizado sem erros."
+
+# ================== 📊 DBT ==================
+dbt-debug:
+	@echo ">>> 🔍 Verificando conexão do dbt..."
+	@$(DBT_CMD) debug $(DBT_FLAGS)
+
+dbt-parse:
+	@echo ">>> 🧩 Validando projeto dbt (parse)..."
+	@$(DBT_CMD) parse $(DBT_FLAGS)
+
+dbt-run:
+	@echo ">>> 🚀 Executando modelos do dbt..."
+	@$(DBT_CMD) run $(DBT_FLAGS)
+
+dbt-test:
+	@echo ">>> ✅ Rodando testes do dbt..."
+	@$(DBT_CMD) test $(DBT_FLAGS)

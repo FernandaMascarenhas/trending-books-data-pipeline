@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen --dev
+
+      - name: Check formatting (Ruff)
+        run: uv run ruff format --check
+
+      - name: Run linter (Ruff)
+        run: uv run ruff check
+
+      - name: Run typecheck (Mypy)
+        run: uv run mypy src
+
+      - name: Run unit tests (Pytest)
+        run: uv run pytest
+
+      - name: Validate dbt project (dbt parse)
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: ci_db
+        run: uv run dbt parse --project-dir dbt --profiles-dir dbt

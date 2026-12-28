@@ -1,4 +1,4 @@
-.PHONY: help up down reset ps lint format format-check typecheck test qa dbt-debug dbt-parse dbt-run dbt-test
+.PHONY: help up down reset ps lint format format-check typecheck test qa dbt-debug dbt-parse dbt-run dbt-test dashboard
 
 DBT_CMD := set -a && . ./.env && set +a && uv run dbt
 DBT_FLAGS := --project-dir dbt --profiles-dir dbt
@@ -21,6 +21,7 @@ help:
 	@echo "  make dbt-parse    → Valida a sintaxe dos modelos e YAMLs do dbt"
 	@echo "  make dbt-run      → Executa os modelos SQL do dbt no Postgres"
 	@echo "  make dbt-test     → Roda os testes de qualidade de dados do dbt"
+	@echo "  make dashboard    → Sobe o dashboard Streamlit"
 	@echo ""
 
 # ================== 🐳 INFRAESTRUTURA ==================
@@ -81,3 +82,8 @@ dbt-run:
 dbt-test:
 	@echo ">>> ✅ Rodando testes do dbt..."
 	@$(DBT_CMD) test $(DBT_FLAGS)
+
+# ================== 📊 DASHBOARD ==================
+dashboard:
+	@echo ">>> 📊 Subindo dashboard Streamlit..."
+	@uv run streamlit run dashboard/app.py

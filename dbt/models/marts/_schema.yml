@@ -1,0 +1,153 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "Dimensão calendário das datas de extração."
+    columns:
+      - name: date_day
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_books
+    description: "Dimensão de livros com os metadados consolidados da versão mais recente."
+    columns:
+      - name: work_id
+        data_tests:
+          - unique
+          - not_null
+      - name: length_category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Curto", "Médio", "Longo"]
+              config:
+                where: "length_category is not null"
+      - name: match_strategy
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "isbn_exact"
+                  - "isbn_exact_partial"
+                  - "title_author_fallback"
+                  - "unmatched"
+      - name: match_confidence
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["high", "medium", "low", "none"]
+
+  - name: dim_authors
+    description: "Dimensão de autores extraídos dos livros em alta."
+    columns:
+      - name: author_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_genres
+    description: "Dimensão de gêneros normalizados a partir de subjects e categories."
+    columns:
+      - name: genre_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: bridge_book_authors
+    description: "Tabela ponte N:N entre livros e autores."
+    columns:
+      - name: book_author_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: work_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_books')
+                field: work_id
+      - name: author_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_authors')
+                field: author_id
+
+  - name: bridge_book_genres
+    description: "Tabela ponte N:N entre livros e gêneros."
+    columns:
+      - name: book_genre_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: work_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_books')
+                field: work_id
+      - name: genre_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_genres')
+                field: genre_id
+
+  - name: fct_trending_snapshots
+    description: "Fato de snapshots diários dos livros em alta por período."
+    columns:
+      - name: trending_snapshot_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: extraction_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: work_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_books')
+                field: work_id
+      - name: period
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["daily", "weekly", "monthly"]
+      - name: saleability
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["FOR_SALE", "NOT_FOR_SALE", "FREE", "FOR_PREORDER"]
+              config:
+                where: "saleability is not null"
+      - name: price_tier
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - "Gratuito"
+                  - "Até R$ 20"
+                  - "R$ 20–50"
+                  - "Acima de R$ 50"
+                  - "Indisponível"
+      - name: trend_profile
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Consistente", "Hype Emergente", "Em Alta"]

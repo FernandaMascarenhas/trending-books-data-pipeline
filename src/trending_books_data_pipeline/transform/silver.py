@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import date
 from pathlib import Path
@@ -6,6 +7,9 @@ from typing import Self
 import duckdb
 
 from trending_books_data_pipeline.common.config import SiloSettings
+from trending_books_data_pipeline.transform.google_books_matcher import (
+    select_best_volume,
+)
 
 TRENDING_PERIODS = ("daily", "weekly", "monthly")
 logger = logging.getLogger(__name__)
@@ -232,3 +236,99 @@ class SilverTransformer:
         )
         logger.info("Silver 'trending' salva em %s", output_uri)
         return output_uri
+
+    def transform_google_books(self, extraction_date: date) -> str:
+        date_str = extraction_date.isoformat()
+        input_uri = (
+            f"{self._base_uri}/bronze/google_books/volumes/"
+            f"extraction_date={date_str}/volumes.json"
+        )
+        output_uri = (
+            f"{self._base_uri}/silver/google_books_enriched/"
+            f"extraction_date={date_str}/google_books_enriched.parquet"
+        )
+        self._ensure_local_parent(output_uri)
+
+        row = self._conn.execute(
+            f"SELECT content FROM read_text('{input_uri}')"
+        ).fetchone()
+        raw_records = json.loads(row[0]) if row is not None and row[0] else []
+
+        matched_rows = [select_best_volume(record) for record in raw_records]
+
+        self._conn.execute(
+            """
+            CREATE OR REPLACE TEMP TABLE _silver_google_books (
+                work_id VARCHAR,
+                extraction_date DATE,
+                google_volume_id VARCHAR,
+                match_strategy VARCHAR,
+                match_confidence VARCHAR,
+                isbn_13 VARCHAR,
+                isbn_10 VARCHAR,
+                page_count INTEGER,
+                published_year INTEGER,
+                language VARCHAR,
+                categories VARCHAR[],
+                gb_rating_avg DOUBLE,
+                gb_rating_count INTEGER,
+                saleability VARCHAR,
+                is_ebook BOOLEAN,
+                list_price_brl DOUBLE,
+                retail_price_brl DOUBLE
+            );
+            """
+        )
+
+        if matched_rows:
+            tuples = [
+                (
+                    item["work_id"],
+                    item["extraction_date"] or date_str,
+                    item["google_volume_id"],
+                    item["match_strategy"],
+                    item["match_confidence"],
+                    item["isbn_13"],
+                    item["isbn_10"],
+                    item["page_count"],
+                    item["published_year"],
+                    item["language"],
+                    item["categories"],
+                    item["gb_rating_avg"],
+                    item["gb_rating_count"],
+                    item["saleability"],
+                    item["is_ebook"],
+                    item["list_price_brl"],
+                    item["retail_price_brl"],
+                )
+                for item in matched_rows
+            ]
+            self._conn.executemany(
+                """
+                INSERT INTO _silver_google_books VALUES (
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                )
+                """,
+                tuples,
+            )
+
+        self._conn.execute(
+            f"""
+            COPY (
+                SELECT DISTINCT ON (work_id) *
+                FROM _silver_google_books
+                WHERE work_id IS NOT NULL
+                ORDER BY work_id
+            ) TO '{output_uri}' (FORMAT PARQUET, COMPRESSION SNAPPY);
+            """
+        )
+        logger.info("Silver 'google_books_enriched' salva em %s", output_uri)
+        return output_uri
+
+    def transform_all(self, extraction_date: date) -> dict[str, str]:
+        return {
+            "trending": self.transform_trending(extraction_date),
+            "works": self.transform_works(extraction_date),
+            "ratings": self.transform_ratings(extraction_date),
+            "google_books_enriched": self.transform_google_books(extraction_date),
+        }

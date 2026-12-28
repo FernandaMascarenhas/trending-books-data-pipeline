@@ -246,3 +246,200 @@ def test_transform_trending_ranks_normalizes_languages_and_validates_year(
             None,
         ),
     ]
+
+
+def test_transform_google_books_writes_typed_parquet(tmp_path: Path) -> None:
+    input_path = (
+        tmp_path
+        / f"bronze/google_books/volumes/extraction_date={DATE_STR}/volumes.json"
+    )
+    _write_json(
+        input_path,
+        [
+            {
+                "work_id": "OL1W",
+                "extraction_date": DATE_STR,
+                "author_searched": "Frank Herbert",
+                "isbn_response": {
+                    "items": [
+                        {
+                            "id": "gb-1",
+                            "volumeInfo": {
+                                "title": "Dune",
+                                "pageCount": 688,
+                                "publishedDate": "1965-08-01",
+                                "language": "en-US",
+                                "categories": ["Fiction"],
+                                "averageRating": 4.5,
+                                "ratingsCount": 1200,
+                                "industryIdentifiers": [
+                                    {"type": "ISBN_13", "identifier": "9780441172719"}
+                                ],
+                            },
+                            "saleInfo": {
+                                "saleability": "FOR_SALE",
+                                "isEbook": True,
+                                "listPrice": {"amount": 49.9, "currencyCode": "BRL"},
+                                "retailPrice": {"amount": 39.9, "currencyCode": "BRL"},
+                            },
+                        }
+                    ]
+                },
+                "fallback_response": None,
+            },
+            {
+                "work_id": "OL2W",
+                "extraction_date": DATE_STR,
+                "author_searched": "Autor Desconhecido",
+                "isbn_response": None,
+                "fallback_response": {"items": []},
+            },
+        ],
+    )
+
+    with SilverTransformer(base_uri=str(tmp_path)) as transformer:
+        output_uri = transformer.transform_google_books(EXTRACTION_DATE)
+
+    rows = duckdb.sql(
+        f"""
+        SELECT
+            work_id,
+            extraction_date,
+            google_volume_id,
+            match_strategy,
+            match_confidence,
+            isbn_13,
+            isbn_10,
+            page_count,
+            published_year,
+            language,
+            categories,
+            gb_rating_avg,
+            gb_rating_count,
+            saleability,
+            is_ebook,
+            list_price_brl,
+            retail_price_brl
+        FROM read_parquet('{output_uri}')
+        ORDER BY work_id
+        """
+    ).fetchall()
+
+    assert rows == [
+        (
+            "OL1W",
+            EXTRACTION_DATE,
+            "gb-1",
+            "isbn_exact",
+            "high",
+            "9780441172719",
+            None,
+            688,
+            1965,
+            "en",
+            ["Fiction"],
+            4.5,
+            1200,
+            "FOR_SALE",
+            True,
+            49.9,
+            39.9,
+        ),
+        (
+            "OL2W",
+            EXTRACTION_DATE,
+            None,
+            "unmatched",
+            "none",
+            None,
+            None,
+            None,
+            None,
+            None,
+            [],
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ),
+    ]
+
+
+def test_transform_google_books_empty_input_keeps_schema(tmp_path: Path) -> None:
+    input_path = (
+        tmp_path
+        / f"bronze/google_books/volumes/extraction_date={DATE_STR}/volumes.json"
+    )
+    _write_json(input_path, [])
+
+    with SilverTransformer(base_uri=str(tmp_path)) as transformer:
+        output_uri = transformer.transform_google_books(EXTRACTION_DATE)
+
+    result = duckdb.sql(f"SELECT * FROM read_parquet('{output_uri}')")
+    assert result.fetchall() == []
+    assert len(result.columns) == 17
+
+
+def test_transform_all_generates_all_silver_datasets(tmp_path: Path) -> None:
+    trending_dir = tmp_path / f"bronze/open_library/trending/extraction_date={DATE_STR}"
+    work_item = {
+        "key": "/works/OL1W",
+        "title": "Dune",
+        "first_publish_year": 1965,
+        "edition_count": 42,
+        "cover_i": 123456,
+        "author_key": ["OL1A"],
+        "author_name": ["Frank Herbert"],
+        "language": ["eng"],
+    }
+    for period in ("daily", "weekly", "monthly"):
+        _write_json(trending_dir / f"{period}.json", {"works": [work_item]})
+
+    _write_json(
+        tmp_path / f"bronze/open_library/works/extraction_date={DATE_STR}/works.json",
+        [
+            {
+                "work_id": "OL1W",
+                "extraction_date": DATE_STR,
+                "payload": {"subjects": ["Sci-Fi"]},
+            }
+        ],
+    )
+    _write_json(
+        tmp_path
+        / f"bronze/open_library/ratings/extraction_date={DATE_STR}/ratings.json",
+        [
+            {
+                "work_id": "OL1W",
+                "extraction_date": DATE_STR,
+                "payload": {"summary": {"average": 4.5, "count": 10, "sortable": 4.2}},
+            }
+        ],
+    )
+    _write_json(
+        tmp_path
+        / f"bronze/google_books/volumes/extraction_date={DATE_STR}/volumes.json",
+        [
+            {
+                "work_id": "OL1W",
+                "extraction_date": DATE_STR,
+                "author_searched": None,
+                "isbn_response": None,
+                "fallback_response": {"items": []},
+            }
+        ],
+    )
+
+    with SilverTransformer(base_uri=str(tmp_path)) as transformer:
+        outputs = transformer.transform_all(EXTRACTION_DATE)
+
+    assert set(outputs.keys()) == {
+        "trending",
+        "works",
+        "ratings",
+        "google_books_enriched",
+    }
+    for output_uri in outputs.values():
+        assert Path(output_uri).exists()

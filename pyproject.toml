@@ -12,9 +12,12 @@ dependencies = [
     "dbt-postgres>=1.11.0",
     "duckdb>=2.0.1",
     "httpx>=0.29.0",
+    "pandas>=3.1.2",
+    "plotly>=7.3.0",
     "psycopg[binary]>=3.3.11",
     "pydantic-settings>=2.16.4",
     "stamina>=26.2.0",
+    "streamlit>=1.69.0",
 ]
 
 [project.scripts]

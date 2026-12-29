@@ -7,7 +7,7 @@ DBT_FLAGS := --project-dir dbt --profiles-dir dbt
 help:
 	@echo ""
 	@echo "Comandos disponíveis:"
-	@echo "  make up           → Sobe os contêineres (Postgres e Silo) em segundo plano"
+	@echo "  make up           → Sobe os contêineres (Postgres, Silo e Airflow) em segundo plano"
 	@echo "  make down         → Para e remove os contêineres (mantém os dados)"
 	@echo "  make reset        → Apaga contêineres E volumes (reseta dados do zero)"
 	@echo "  make ps           → Mostra o status dos contêineres"

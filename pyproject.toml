@@ -1,7 +1,7 @@
 [project]
 name = "trending-books-data-pipeline"
 version = "0.1.0"
-description = "Add your description here"
+description = "End-to-end data engineering pipeline for trending books (Airflow, DuckDB, dbt, Postgres, Streamlit)"
 readme = "README.md"
 authors = [
     { name = "FernandaMascarenhas", email = "fernanda.mascarenhas@inferenciati.com.br" }
